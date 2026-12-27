@@ -10,6 +10,9 @@ import re
 import shlex
 
 SECTION_NAMES = ("goal", "decisions", "completed", "next_steps", "blockers")
+TARGETS = ("generic", "claude", "codex", "cursor", "gemini")
+EXTRACTION_MODES = ("smart", "strict")
+_MAX_SMART_ITEMS = 8
 SECTION_ALIASES = {
     "goal": "goal", "goals": "goal", "objective": "goal", "目标": "goal", "цель": "goal",
     "decision": "decisions", "decisions": "decisions", "决定": "decisions", "решение": "decisions",
@@ -63,6 +66,76 @@ def _literal_sections(evidence):
                 item = {"text": text, "evidence": [message["id"]], "basis": "transcript_statement"}
                 if item not in sections[destination]:
                     sections[destination].append(item)
+    return sections
+
+
+_SMART_DECISION = re.compile(
+    r"^(?:(?:we|i)(?:'ve|\s+have)?\s+)?(?:decided\s+to|chose\s+to|opted\s+(?:to|for)|settled\s+on|switched\s+to)\s+\S+"
+    r"|^(?:let(?:'s|\s+us)\s+(?:go\s+with|use|keep|stick\s+with)|going\s+with)\s+\S+",
+    re.IGNORECASE,
+)
+_SMART_BLOCKER = re.compile(
+    r"^(?:blocked\s+(?:by|on)|stuck\s+on|cannot\s+proceed|can't\s+(?:deploy|test|run|proceed|merge)\s+until"
+    r"|still\s+failing\s+with)\s+\S+",
+    re.IGNORECASE,
+)
+_SMART_NEXT = re.compile(
+    r"^(?:(?:we|i)\s+)?(?:still\s+need(?:s)?\s+to|need\s+to\s+(?:still\s+)?(?:add|fix|update|verify|check|write|test|run|deploy))"
+    r"|^next[,:]?\s+(?:we\s+)?(?:should|need\s+to)\s+\S+"
+    r"|^(?:remaining|follow[- ]?up)\s*:\s*\S+",
+    re.IGNORECASE,
+)
+_SMART_COMPLETED = re.compile(
+    r"^(?:(?:i|we)(?:'ve|\s+have)?\s+)?(?:fixed|implemented|added|created|resolved|updated|removed|refactored|migrated)\s+\S+",
+    re.IGNORECASE,
+)
+
+
+def _append_unique(bucket: list[dict], text: str, evidence_id: str, limit: int | None = None) -> None:
+    if limit is not None and len(bucket) >= limit:
+        return
+    if any(existing["text"] == text for existing in bucket):
+        return
+    bucket.append({"text": text, "evidence": [evidence_id], "basis": "transcript_statement"})
+
+
+def _smart_sections(evidence, sections):
+    """Extract verbatim checkboxes and high-confidence natural cues outside code fences."""
+    for message in evidence:
+        if message["role"] not in {"user", "assistant"} or message["kind"] != "message":
+            continue
+        fence = None
+        for line in message["text"].splitlines():
+            raw = line.strip()
+            fence_match = re.match(r"^(`{3,}|~{3,})(.*)$", raw)
+            if fence_match:
+                marker, remainder = fence_match.groups()
+                if fence is None:
+                    fence = marker
+                elif marker[0] == fence[0] and len(marker) >= len(fence) and not remainder.strip():
+                    fence = None
+                continue
+            if fence is not None or not raw:
+                continue
+            bullet = re.sub(r"^(?:[-*+]\s+|\d+[.)]\s+)", "", raw)
+            checkbox = re.match(r"^\[([ xX])\]\s*(.+)$", bullet)
+            if checkbox:
+                destination = "completed" if checkbox.group(1).casefold() == "x" else "next_steps"
+                text = checkbox.group(2).strip()
+                if text:
+                    _append_unique(sections[destination], text, message["id"], _MAX_SMART_ITEMS)
+                continue
+            candidate = bullet.strip()
+            if len(candidate) < 10 or len(candidate) > 300 or candidate.endswith("?"):
+                continue
+            if _SMART_BLOCKER.match(candidate):
+                _append_unique(sections["blockers"], candidate, message["id"], _MAX_SMART_ITEMS)
+            elif _SMART_DECISION.match(candidate):
+                _append_unique(sections["decisions"], candidate, message["id"], _MAX_SMART_ITEMS)
+            elif _SMART_NEXT.match(candidate):
+                _append_unique(sections["next_steps"], candidate, message["id"], _MAX_SMART_ITEMS)
+            elif message["role"] == "assistant" and _SMART_COMPLETED.match(candidate):
+                _append_unique(sections["completed"], candidate, message["id"], _MAX_SMART_ITEMS)
     return sections
 
 
@@ -124,9 +197,11 @@ def _tool_test_runs(evidence):
 
 def build_passport(
     transcript, title=None, target="generic", git=None, notes=None,
-    source_name="transcript", source_sha256="",
+    source_name="transcript", source_sha256="", extraction="smart",
 ):
-    """Capture literal statements and their source references, never inferred facts."""
+    """Capture verbatim statements and their source references, never invented paraphrases."""
+    if extraction not in EXTRACTION_MODES:
+        raise ValueError("Unsupported extraction mode; choose smart or strict.")
     evidence = [
         {name: getattr(message, name) for name in (
             "id", "role", "text", "locator", "timestamp", "kind", "tool_name", "call_id"
@@ -134,6 +209,8 @@ def build_passport(
         for message in transcript.messages
     ]
     sections = _literal_sections(evidence)
+    if extraction == "smart":
+        sections = _smart_sections(evidence, sections)
     first_user = next((item for item in evidence if item["role"] == "user" and item["kind"] == "message"), None)
     if first_user and not sections["goal"]:
         sections["goal"].append({
@@ -184,8 +261,8 @@ def validate_passport(data):
     for key in ("id", "title", "created_at", "target"):
         if not isinstance(data.get(key), str) or not data[key]:
             errors.append(f"{key} must be a nonempty string")
-    if data.get("target") not in ("generic", "claude", "codex"):
-        errors.append("target must be generic, claude, or codex")
+    if data.get("target") not in TARGETS:
+        errors.append("target must be generic, claude, codex, cursor, or gemini")
     source = data.get("source")
     if not isinstance(source, dict) or not isinstance(source.get("name"), str) or not isinstance(source.get("format"), str):
         errors.append("source must have string name and format")

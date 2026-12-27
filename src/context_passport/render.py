@@ -27,8 +27,17 @@ _BOUNDARY = (
 )
 
 
+_TARGETS = {
+    "generic": "coding assistant",
+    "claude": "Claude",
+    "codex": "Codex",
+    "cursor": "Cursor",
+    "gemini": "Gemini",
+}
+
+
 def _intro(target: str) -> str:
-    recipient = {"claude": "Claude", "codex": "Codex"}.get(target, "coding assistant")
+    recipient = _TARGETS.get(target, "coding assistant")
     return (
         f"For {recipient}: continue from this source-backed handoff. "
         "Check the current repository state before any execution; "
@@ -129,8 +138,8 @@ def _check_format(data: dict, target: str | None = None) -> str:
     if data.get("schema_version") != "1.0":
         raise ValueError("Unsupported passport schema version; expected 1.0.")
     selected = data.get("target", "generic") if target is None else target
-    if selected not in ("generic", "claude", "codex"):
-        raise ValueError("Unsupported handoff target; choose generic, claude or codex.")
+    if selected not in _TARGETS:
+        raise ValueError("Unsupported handoff target; choose generic, claude, codex, cursor, or gemini.")
     return selected
 
 

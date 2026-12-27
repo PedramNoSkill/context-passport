@@ -4,9 +4,11 @@ Context Passport performs no outbound network requests. It has no analytics, clo
 
 ## Explicit inputs
 
-- Only the transcript file you pass to `--from` is imported.
+- Only the transcript file you pass to `--from` (or explicitly select with `--latest`) is imported.
+- Opt-in local discovery (`passport sessions` / `passport create --latest`) only runs when requested, inspects metadata (`mtime`, size, path) inside `~/.claude/projects` and `~/.codex/sessions`, skips symlinks, and never prints transcript contents.
 - Multi-conversation exports require selecting a conversation. Other conversations are not included in the generated bundle.
 - Git capture is disabled until you pass `--repo`.
+- Optional `--copy` passes rendered `HANDOFF.md` to your local OS clipboard utility (`clip`, `pbcopy`, `wl-copy`, `xclip`, or `xsel`) and is off by default.
 - The source basename and SHA-256 digest are included for provenance. The full original file is not copied.
 - User notes passed on the command line may remain in shell history. Do not put secrets into notes or command arguments.
 

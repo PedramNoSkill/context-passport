@@ -15,13 +15,14 @@ flowchart LR
   V --> R[Offline review.html]
 ```
 
+- `discover.py`: opt-in, metadata-only, symlink-safe local session discovery for Claude Code and Codex.
 - `transcripts.py`: supported file adapters, visible-message filtering and source locators.
-- `core.py`: literal section extraction, matched test-run records and schema validation.
+- `core.py`: literal and smart verbatim section extraction, matched test-run records and schema validation.
 - `redact.py`: credential-span detection and recursive JSON sanitization.
 - `git_capture.py`: bounded, read-only Git capture; no project commands or remote transports.
 - `render.py`: escaped Markdown and HTML; the viewer requires no server or external assets.
 - `storage.py`: bounded JSON reads, protected output paths and staged file writes.
-- `cli.py`: explicit user inputs, sanitized outputs and actionable errors.
+- `cli.py`: explicit user inputs, opt-in session discovery, optional clipboard copy, sanitized outputs and actionable errors.
 
 ## Trust boundaries
 

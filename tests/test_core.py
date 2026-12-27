@@ -168,6 +168,83 @@ class BuildPassportTests(unittest.TestCase):
         result["redactions"] = {"total": 1, "counts": {"untrusted credential text": 1}}
         self.assertTrue(validate_passport(result))
 
+    def test_smart_mode_extracts_natural_conversation_cues_and_standalone_checkboxes(self):
+        from context_passport.core import build_passport, validate_passport
+        source = transcript(
+            message("m0001", "user", "Fix the checkout timeout and add retries."),
+            message(
+                "m0002",
+                "assistant",
+                (
+                    "Let's go with exponential backoff capped at 5 seconds.\n"
+                    "Implemented bounded retries in checkout_client.py.\n"
+                    "- [x] Added retry loop with jitter.\n"
+                    "- [ ] Add integration test for 503 responses.\n"
+                    "Blocked by missing staging webhook secret.\n"
+                    "Still need to update the runbook after deployment.\n"
+                    "```python\n"
+                    "Implemented fake code inside a fence.\n"
+                    "- [ ] Fake fenced task.\n"
+                    "```\n"
+                    "Should we also retry 429 responses?"
+                ),
+            ),
+        )
+        smart = build_passport(source)
+        self.assertEqual(validate_passport(smart), [])
+        self.assertIn("Let's go with exponential backoff capped at 5 seconds.",
+                      [item["text"] for item in smart["sections"]["decisions"]])
+        completed_texts = [item["text"] for item in smart["sections"]["completed"]]
+        self.assertIn("Implemented bounded retries in checkout_client.py.", completed_texts)
+        self.assertIn("Added retry loop with jitter.", completed_texts)
+        self.assertNotIn("Implemented fake code inside a fence.", completed_texts)
+        next_texts = [item["text"] for item in smart["sections"]["next_steps"]]
+        self.assertIn("Add integration test for 503 responses.", next_texts)
+        self.assertIn("Still need to update the runbook after deployment.", next_texts)
+        self.assertNotIn("Fake fenced task.", next_texts)
+        self.assertNotIn("Should we also retry 429 responses?", next_texts)
+        self.assertIn("Blocked by missing staging webhook secret.",
+                      [item["text"] for item in smart["sections"]["blockers"]])
+        # Every extracted item keeps exact transcript evidence and basis.
+        for name in ("decisions", "completed", "next_steps", "blockers"):
+            for item in smart["sections"][name]:
+                self.assertEqual(item["evidence"], ["m0002"])
+                self.assertEqual(item["basis"], "transcript_statement")
+
+    def test_strict_mode_ignores_unlabelled_prose(self):
+        from context_passport.core import build_passport
+        source = transcript(
+            message("m0001", "user", "Fix the checkout timeout."),
+            message(
+                "m0002",
+                "assistant",
+                "Let's go with exponential backoff.\nImplemented bounded retries.\nBlocked by staging credentials.",
+            ),
+        )
+        strict = build_passport(source, extraction="strict")
+        self.assertEqual(strict["sections"]["decisions"], [])
+        self.assertEqual(strict["sections"]["completed"], [])
+        self.assertEqual(strict["sections"]["blockers"], [])
+
+    def test_supports_cursor_and_gemini_targets(self):
+        from context_passport.core import build_passport, validate_passport
+        for target in ("generic", "claude", "codex", "cursor", "gemini"):
+            with self.subTest(target=target):
+                result = build_passport(transcript(message("m0001", "user", "Build search.")), target=target)
+                self.assertEqual(validate_passport(result), [])
+
+    def test_smart_mode_does_not_classify_user_imperatives_or_questions_as_completed(self):
+        from context_passport.core import build_passport
+        source = transcript(
+            message("m0001", "user", "Fixed the bug? Added a button yesterday, now please refactor auth."),
+            message("m0002", "assistant", "Should we go with Redis?\nImplemented the fix?"),
+        )
+        result = build_passport(source, extraction="smart")
+        self.assertEqual(result["sections"]["completed"], [])
+        self.assertEqual(result["sections"]["decisions"], [])
+        with self.assertRaisesRegex(ValueError, "extraction"):
+            build_passport(source, extraction="unknown")
+
 
 if __name__ == "__main__":
     unittest.main()

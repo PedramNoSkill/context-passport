@@ -1,8 +1,8 @@
 {
   "schema_version": "1.0",
-  "id": "cp_cfe798b6d86d43e195b7d1e33db69df6",
+  "id": "cp_65a84168249541ba8da4f3d00c75e2eb",
   "title": "Notes app · synthetic demo",
-  "created_at": "2026-11-16T22:18:33.236420+00:00",
+  "created_at": "2026-12-27T08:17:18.093260+00:00",
   "target": "codex",
   "source": {
     "name": "demo-session.jsonl",

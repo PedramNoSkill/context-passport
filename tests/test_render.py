@@ -71,7 +71,8 @@ class MarkdownTests(unittest.TestCase):
 
     def test_target_intro_sets_trust_boundary_before_continuation(self):
         for target, label in (("generic", "coding assistant"),
-                              ("claude", "Claude"), ("codex", "Codex")):
+                              ("claude", "Claude"), ("codex", "Codex"),
+                              ("cursor", "Cursor"), ("gemini", "Gemini")):
             with self.subTest(target=target):
                 data = passport()
                 data["target"] = target
