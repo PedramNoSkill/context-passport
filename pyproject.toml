@@ -4,19 +4,38 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "context-passport"
-version = "0.1.0"
-description = "Carry your work between AI tools. Local, reviewable handoffs with source evidence."
+version = "0.2.0"
+description = "Switch AI coding tools without starting over. Local, reviewable handoffs with source evidence, Git snapshots, and secret redaction."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
 authors = [{name = "PedramNoSkill"}]
-keywords = ["ai", "claude", "codex", "handoff", "context", "local-first"]
+keywords = [
+  "ai",
+  "ai-agents",
+  "claude",
+  "claude-code",
+  "codex",
+  "cursor",
+  "gemini",
+  "handoff",
+  "context",
+  "local-first",
+  "cli",
+]
 classifiers = [
-  "Development Status :: 3 - Alpha",
+  "Development Status :: 4 - Beta",
   "Environment :: Console",
+  "Intended Audience :: Developers",
   "Operating System :: OS Independent",
   "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
   "Topic :: Software Development :: Documentation",
+  "Topic :: Utilities",
 ]
 dependencies = []
 
@@ -28,6 +47,7 @@ passport = "context_passport.cli:main"
 Homepage = "https://github.com/PedramNoSkill/context-passport"
 Repository = "https://github.com/PedramNoSkill/context-passport"
 Issues = "https://github.com/PedramNoSkill/context-passport/issues"
+Changelog = "https://github.com/PedramNoSkill/context-passport/blob/main/CHANGELOG.md"
 
 [tool.setuptools.packages.find]
 where = ["src"]
